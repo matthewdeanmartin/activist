@@ -1,5 +1,5 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -10,107 +10,121 @@ import { ActionBarComponent, Action } from './action-bar.component';
 
 /** Full content view: text, flags, opinion change, reply context, edit, events. */
 @Component({
-  selector: 'app-content-detail',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ActionBarComponent],
-  template: `
+    selector: 'app-content-detail',
+    imports: [FormsModule, RouterLink, ActionBarComponent],
+    template: `
     <a routerLink="/" class="back">← queue</a>
-
-    <ng-container *ngIf="row() as r">
+    
+    @if (row(); as r) {
       <div class="panel head">
         <span class="badge" [class.post]="!r.is_reply" [class.reply]="r.is_reply">{{ r.kind }}</span>
         <span class="badge">{{ r.status.replace('_', ' ') }}</span>
         <span class="mono muted">{{ r.id }}</span>
         <span class="muted">{{ r.identity }}</span>
-        <span *ngIf="r.scheduled_for" class="muted">slot {{ r.scheduled_for }}</span>
-        <span *ngIf="r.visibility && r.visibility !== 'public'" class="badge warn">
-          {{ r.visibility }}
-        </span>
-        <a *ngIf="r.published_url" [href]="r.published_url" target="_blank">live ↗</a>
+        @if (r.scheduled_for) {
+          <span class="muted">slot {{ r.scheduled_for }}</span>
+        }
+        @if (r.visibility && r.visibility !== 'public') {
+          <span class="badge warn">
+            {{ r.visibility }}
+          </span>
+        }
+        @if (r.published_url) {
+          <a [href]="r.published_url" target="_blank">live ↗</a>
+        }
       </div>
-
       <!-- reply context -->
-      <div class="panel reply-ctx" *ngIf="r.is_reply && r.reply_to_text">
-        <div class="muted">↩ replying to {{ r.reply_to_author }}</div>
-        <div class="quoted">{{ r.reply_to_text }}</div>
-      </div>
-
+      @if (r.is_reply && r.reply_to_text) {
+        <div class="panel reply-ctx">
+          <div class="muted">↩ replying to {{ r.reply_to_author }}</div>
+          <div class="quoted">{{ r.reply_to_text }}</div>
+        </div>
+      }
       <!-- moderation flags -->
-      <div class="panel flags" *ngIf="r.flags.length">
-        <div *ngFor="let f of r.flags" class="flag" [class.error]="f.severity === 'error'">
-          <span class="badge" [class.error]="f.severity === 'error'" [class.warn]="f.severity === 'warn'">
-            {{ f.severity }}
-          </span>
-          <span class="mono">{{ f.policy }}/{{ f.rule }}</span>
-          <span class="muted">{{ f.detail }}</span>
+      @if (r.flags.length) {
+        <div class="panel flags">
+          @for (f of r.flags; track f) {
+            <div class="flag" [class.error]="f.severity === 'error'">
+              <span class="badge" [class.error]="f.severity === 'error'" [class.warn]="f.severity === 'warn'">
+                {{ f.severity }}
+              </span>
+              <span class="mono">{{ f.policy }}/{{ f.rule }}</span>
+              <span class="muted">{{ f.detail }}</span>
+            </div>
+          }
         </div>
-      </div>
-
+      }
       <!-- opinion change -->
-      <div class="panel opinion" *ngIf="r.opinion_change as oc">
-        <b>opinion change</b> [{{ oc.key }}]:
-        <span class="muted">{{ oc.old_stance }}</span> ▸
-        <span>{{ oc.new_stance }}</span>
-        <div class="muted reason">{{ oc.reason }}</div>
-      </div>
-
-      <!-- editor -->
-      <div class="panel editor" *ngIf="editable(r); else readonlyText">
-        <textarea [(ngModel)]="draft" rows="6"></textarea>
-        <div class="editor-meta">
-          <span [class.over]="draft.length > 500" [class.under]="draft.length <= 500">
-            {{ draft.length }}/500
-          </span>
-          <div class="spacer"></div>
-          <button (click)="save(r)" [disabled]="!draft.trim() || busy()">save edit</button>
-          <button
-            class="primary"
-            *ngIf="r.status === 'pending_review'"
-            (click)="editApprove(r)"
-            [disabled]="!draft.trim() || busy()"
-          >
-            edit &amp; approve
-          </button>
-          <button (click)="recheck(r)" [disabled]="busy()" title="re-run LLM moderation (costs $)">
-            recheck (LLM)
-          </button>
+      @if (r.opinion_change; as oc) {
+        <div class="panel opinion">
+          <b>opinion change</b> [{{ oc.key }}]:
+          <span class="muted">{{ oc.old_stance }}</span> ▸
+          <span>{{ oc.new_stance }}</span>
+          <div class="muted reason">{{ oc.reason }}</div>
         </div>
-      </div>
-      <ng-template #readonlyText>
+      }
+      <!-- editor -->
+      @if (editable(r)) {
+        <div class="panel editor">
+          <textarea [(ngModel)]="draft" rows="6"></textarea>
+          <div class="editor-meta">
+            <span [class.over]="draft.length > 500" [class.under]="draft.length <= 500">
+              {{ draft.length }}/500
+            </span>
+            <div class="spacer"></div>
+            <button (click)="save(r)" [disabled]="!draft.trim() || busy()">save edit</button>
+            @if (r.status === 'pending_review') {
+              <button
+                class="primary"
+                (click)="editApprove(r)"
+                [disabled]="!draft.trim() || busy()"
+                >
+                edit &amp; approve
+              </button>
+            }
+            <button (click)="recheck(r)" [disabled]="busy()" title="re-run LLM moderation (costs $)">
+              recheck (LLM)
+            </button>
+          </div>
+        </div>
+      } @else {
         <div class="panel text">{{ r.text }}</div>
-      </ng-template>
-
-      <div *ngIf="r.rejected_reason" class="panel rejected">
-        <b>rejected:</b> {{ r.rejected_reason }}
-      </div>
-
+      }
+      @if (r.rejected_reason) {
+        <div class="panel rejected">
+          <b>rejected:</b> {{ r.rejected_reason }}
+        </div>
+      }
       <app-action-bar
         [row]="r"
         [liveEditAvailable]="liveEditAvailable()"
         (action)="onAction(r, $event)"
       ></app-action-bar>
-
       <!-- source -->
-      <div class="muted source" *ngIf="r.source_url">
-        source: <a [href]="r.source_url" target="_blank">{{ r.source_title || r.source_url }}</a>
-      </div>
-
+      @if (r.source_url) {
+        <div class="muted source">
+          source: <a [href]="r.source_url" target="_blank">{{ r.source_title || r.source_url }}</a>
+        </div>
+      }
       <!-- event log -->
       <div class="panel events">
         <b>history</b>
         <table>
-          <tr *ngFor="let e of events()">
-            <td class="mono muted">{{ e.ts }}</td>
-            <td>{{ e.actor }}</td>
-            <td><b>{{ e.action }}</b></td>
-            <td class="muted">{{ e.detail }}</td>
-          </tr>
+          @for (e of events(); track e) {
+            <tr>
+              <td class="mono muted">{{ e.ts }}</td>
+              <td>{{ e.actor }}</td>
+              <td><b>{{ e.action }}</b></td>
+              <td class="muted">{{ e.detail }}</td>
+            </tr>
+          }
         </table>
       </div>
-    </ng-container>
-  `,
-  styles: [
-    `
+    }
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [
+        `
       .back { display: inline-block; margin-bottom: 12px; }
       .panel { padding: 12px 14px; margin-bottom: 12px; }
       .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -125,7 +139,7 @@ import { ActionBarComponent, Action } from './action-bar.component';
       .rejected { border-color: var(--error); }
       .source { margin-bottom: 12px; }
     `,
-  ],
+    ]
 })
 export class ContentDetailComponent implements OnInit {
   readonly row = signal<Content | null>(null);

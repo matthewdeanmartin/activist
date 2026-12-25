@@ -1,36 +1,37 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
+
 import { RouterOutlet } from '@angular/router';
 
 import { ToastService } from './core/toast.service';
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [CommonModule, RouterOutlet],
-  template: `
+    selector: 'app-root',
+    imports: [RouterOutlet],
+    template: `
     <header>
       <h1>activist <span class="muted">admin</span></h1>
       <a class="muted" href="/docs" target="_blank">API docs</a>
     </header>
-
+    
     <main>
       <router-outlet></router-outlet>
     </main>
-
+    
     <div class="toasts">
-      <div
-        *ngFor="let t of toast.toasts()"
-        class="toast"
-        [class.error]="t.kind === 'error'"
-        (click)="toast.dismiss(t.id)"
-      >
-        {{ t.text }}
-      </div>
+      @for (t of toast.toasts(); track t) {
+        <div
+          class="toast"
+          [class.error]="t.kind === 'error'"
+          (click)="toast.dismiss(t.id)"
+          >
+          {{ t.text }}
+        </div>
+      }
     </div>
-  `,
-  styles: [
-    `
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [
+        `
       header {
         display: flex;
         align-items: baseline;
@@ -51,7 +52,7 @@ import { ToastService } from './core/toast.service';
       }
       .toast.error { border-color: var(--error); }
     `,
-  ],
+    ]
 })
 export class AppComponent {
   constructor(public toast: ToastService) {}

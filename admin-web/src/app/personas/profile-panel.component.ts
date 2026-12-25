@@ -1,69 +1,78 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+
 
 import { ApiService } from '../core/api.service';
 import { Persona, Profile } from '../core/models';
 
 /** The who / what / how-richly header (spec/admin_site.md §6.1). */
 @Component({
-  selector: 'app-profile-panel',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
-    <div class="panel profile" *ngIf="profile() as p">
-      <div class="who">
-        <div class="title">
-          {{ p.persona.name }}
-          <span class="muted mono">{{ p.persona.handle }}</span>
+    selector: 'app-profile-panel',
+    imports: [],
+    template: `
+    @if (profile(); as p) {
+      <div class="panel profile">
+        <div class="who">
+          <div class="title">
+            {{ p.persona.name }}
+            <span class="muted mono">{{ p.persona.handle }}</span>
+          </div>
+          <div class="muted bio">{{ p.persona.bio }}</div>
+          <div class="disclosure muted">{{ p.persona.disclosure }}</div>
         </div>
-        <div class="muted bio">{{ p.persona.bio }}</div>
-        <div class="disclosure muted">{{ p.persona.disclosure }}</div>
-      </div>
-
-      <div class="what">
-        <div>
-          <span class="muted">account</span>
-          <span class="mono">{{ accountLabel(p) }}</span>
-          <span class="badge" [class.error]="!p.account.base_url">
-            {{ p.account.verified ? 'verified' : p.account.base_url ? 'configured' : 'no creds' }}
-          </span>
+        <div class="what">
+          <div>
+            <span class="muted">account</span>
+            <span class="mono">{{ accountLabel(p) }}</span>
+            <span class="badge" [class.error]="!p.account.base_url">
+              {{ p.account.verified ? 'verified' : p.account.base_url ? 'configured' : 'no creds' }}
+            </span>
+          </div>
+          <div>
+            <span class="muted">engine</span>
+            <span class="badge post">{{ engineLabel(p) }}</span>
+            <span class="badge">mod: {{ p.engine.moderation_engine }}</span>
+          </div>
+          <div>
+            <span class="muted">publishing</span>
+            <span class="badge" [class.error]="p.engine.poster_live" [class.under]="!p.engine.poster_live">
+              {{ p.engine.poster_live ? 'LIVE' : 'dry-run' }}
+            </span>
+            <span class="badge">vis: {{ p.engine.default_visibility }}</span>
+            @if (!p.live_edit_available) {
+              <span class="badge warn" title="lands with poster P2">
+                posted edit/delete: P2
+              </span>
+            }
+          </div>
         </div>
-        <div>
-          <span class="muted">engine</span>
-          <span class="badge post">{{ engineLabel(p) }}</span>
-          <span class="badge">mod: {{ p.engine.moderation_engine }}</span>
+        <div class="counts">
+          @for (c of countList(p); track c) {
+            <span class="badge">
+              {{ c.k }}: <b>{{ c.v }}</b>
+            </span>
+          }
+          @if (p.last_fetch) {
+            <span class="muted last-fetch">
+              last fetch {{ p.last_fetch.ts }}
+            </span>
+          }
         </div>
-        <div>
-          <span class="muted">publishing</span>
-          <span class="badge" [class.error]="p.engine.poster_live" [class.under]="!p.engine.poster_live">
-            {{ p.engine.poster_live ? 'LIVE' : 'dry-run' }}
-          </span>
-          <span class="badge">vis: {{ p.engine.default_visibility }}</span>
-          <span class="badge warn" *ngIf="!p.live_edit_available" title="lands with poster P2">
-            posted edit/delete: P2
-          </span>
-        </div>
+        @if (personas().length > 1) {
+          <div class="personas muted">
+            personas:
+            @for (pe of personas(); track pe) {
+              <span class="badge" [class.post]="pe.active">
+                {{ pe.persona_id }}{{ pe.active ? ' ●' : '' }}
+              </span>
+            }
+          </div>
+        }
       </div>
-
-      <div class="counts">
-        <span class="badge" *ngFor="let c of countList(p)">
-          {{ c.k }}: <b>{{ c.v }}</b>
-        </span>
-        <span class="muted last-fetch" *ngIf="p.last_fetch">
-          last fetch {{ p.last_fetch.ts }}
-        </span>
-      </div>
-
-      <div class="personas muted" *ngIf="personas().length > 1">
-        personas:
-        <span *ngFor="let pe of personas()" class="badge" [class.post]="pe.active">
-          {{ pe.persona_id }}{{ pe.active ? ' ●' : '' }}
-        </span>
-      </div>
-    </div>
-  `,
-  styles: [
-    `
+    }
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [
+        `
       .profile { padding: 14px 16px; display: grid; gap: 10px; margin-bottom: 14px; }
       .title { font-size: 18px; font-weight: 600; }
       .what > div { margin: 2px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -72,7 +81,7 @@ import { Persona, Profile } from '../core/models';
       .last-fetch { margin-left: auto; }
       .disclosure { font-size: 12px; }
     `,
-  ],
+    ]
 })
 export class ProfilePanelComponent implements OnInit {
   readonly profile = signal<Profile | null>(null);

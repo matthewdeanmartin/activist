@@ -1,5 +1,5 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
@@ -12,54 +12,67 @@ const TABS = ['upcoming', ...STATUSES];
 
 /** Queue + Upcoming list with inline actions (spec/admin_site.md §6.2). */
 @Component({
-  selector: 'app-queue-list',
-  standalone: true,
-  imports: [CommonModule, RouterLink, ProfilePanelComponent, ActionBarComponent],
-  template: `
+    selector: 'app-queue-list',
+    imports: [RouterLink, ProfilePanelComponent, ActionBarComponent],
+    template: `
     <app-profile-panel></app-profile-panel>
-
+    
     <nav class="tabs">
-      <a
-        *ngFor="let t of tabs"
-        [routerLink]="['/queue', t]"
-        [class.active]="t === status()"
-      >
-        {{ t.replace('_', ' ') }}
-      </a>
+      @for (t of tabs; track t) {
+        <a
+          [routerLink]="['/queue', t]"
+          [class.active]="t === status()"
+          >
+          {{ t.replace('_', ' ') }}
+        </a>
+      }
     </nav>
-
-    <div class="muted empty" *ngIf="!rows().length">nothing here.</div>
-
+    
+    @if (!rows().length) {
+      <div class="muted empty">nothing here.</div>
+    }
+    
     <div class="rows">
-      <div class="row panel" *ngFor="let r of rows()" (click)="open(r)">
-        <div class="row-head">
-          <span class="badge" [class.post]="!r.is_reply" [class.reply]="r.is_reply">
-            {{ r.kind }}
-          </span>
-          <span class="mono id">{{ r.id }}</span>
-          <span [class.over]="r.over_limit" [class.under]="!r.over_limit" class="cc">
-            {{ r.char_count }}/500
-          </span>
-          <span class="badge error" *ngIf="r.error_count">⚑ {{ r.error_count }}</span>
-          <span class="badge warn" *ngIf="r.warn_count">⚐ {{ r.warn_count }}</span>
-          <span class="muted slot" *ngIf="r.scheduled_for">
-            {{ status() === 'upcoming' || status() === 'approved' ? 'slot' : '' }}
-            {{ r.scheduled_for }}
-            <span class="badge post" *ngIf="isDue(r)">due</span>
-          </span>
-          <span class="muted engine">{{ r.engine }}</span>
+      @for (r of rows(); track r) {
+        <div class="row panel" (click)="open(r)">
+          <div class="row-head">
+            <span class="badge" [class.post]="!r.is_reply" [class.reply]="r.is_reply">
+              {{ r.kind }}
+            </span>
+            <span class="mono id">{{ r.id }}</span>
+            <span [class.over]="r.over_limit" [class.under]="!r.over_limit" class="cc">
+              {{ r.char_count }}/500
+            </span>
+            @if (r.error_count) {
+              <span class="badge error">⚑ {{ r.error_count }}</span>
+            }
+            @if (r.warn_count) {
+              <span class="badge warn">⚐ {{ r.warn_count }}</span>
+            }
+            @if (r.scheduled_for) {
+              <span class="muted slot">
+                {{ status() === 'upcoming' || status() === 'approved' ? 'slot' : '' }}
+                {{ r.scheduled_for }}
+                @if (isDue(r)) {
+                  <span class="badge post">due</span>
+                }
+              </span>
+            }
+            <span class="muted engine">{{ r.engine }}</span>
+          </div>
+          <div class="text">{{ preview(r.text) }}</div>
+          <app-action-bar
+            [row]="r"
+            [liveEditAvailable]="liveEditAvailable()"
+            (action)="onAction(r, $event)"
+          ></app-action-bar>
         </div>
-        <div class="text">{{ preview(r.text) }}</div>
-        <app-action-bar
-          [row]="r"
-          [liveEditAvailable]="liveEditAvailable()"
-          (action)="onAction(r, $event)"
-        ></app-action-bar>
-      </div>
+      }
     </div>
-  `,
-  styles: [
-    `
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [
+        `
       .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
       .tabs a {
         text-decoration: none;
@@ -78,7 +91,7 @@ const TABS = ['upcoming', ...STATUSES];
       .slot { margin-left: auto; }
       .empty { padding: 20px; }
     `,
-  ],
+    ]
 })
 export class QueueListComponent implements OnInit {
   readonly tabs = TABS;
