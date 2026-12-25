@@ -1,5 +1,7 @@
 # activist
 
+[Demo](https://matthewdeanmartin.github.io/activist/demo/)
+
 This is a human-in-the-loop mastodon bot that will advocate for a position.
 
 Design goals:

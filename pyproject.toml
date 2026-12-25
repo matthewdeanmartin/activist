@@ -105,10 +105,10 @@ dev = [
 
 [project.urls]
 Repository = "https://github.com/matthewdeanmartin/activist"
-Documentation = "https://troml-dev-status.readthedocs.io/en/latest/"
+Documentation = "https://activist.readthedocs.io/en/latest/"
 Changelog = "https://github.com/matthewdeanmartin/activist/blob/main/CHANGELOG.md"
 
-homepage = "https://github.com/matthewdeanmartin/activist"
+homepage = "https://matthewdeanmartin.github.io/activist/demo/"
 issues = "https://github.com/matthewdeanmartin/activist/issues/"
 
 
